@@ -1386,6 +1386,25 @@ border-color:rgba(167,139,250,.6);color:var(--text);
   box-shadow:0 0 28px rgba(252,211,77,.8),0 0 60px rgba(252,211,77,.35),0 0 90px rgba(252,211,77,.15)!important;
   transform:scale(1.06);
 }
+
+/* ── Language toggle ─────────────────────────────────────────────────────── */
+#lang-toggle {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 6px;
+  color: rgba(255,255,255,0.45);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .10em;
+  cursor: pointer;
+  padding: 3px 9px;
+  transition: border-color .2s, color .2s;
+  margin-left: 8px;
+}
+#lang-toggle:hover { border-color: rgba(255,255,255,0.55); color: rgba(255,255,255,0.85); }
+#lang-toggle.lang-en { border-color: #4CB1FF; color: #4CB1FF; }
+
 </style>
 </head>
 <body>
@@ -1417,7 +1436,7 @@ FE1 MISSION RESULTS · RAPHAELA AMARAL
 </div>
 <div id="nav-right">
 <span id="sec-name" style="font-size:10px;font-weight:600;color:var(--text3);letter-spacing:.12em;text-transform:uppercase">Central de Comando</span>
-<button class="nav-btn" onclick="toggleSidebar()">Capítulos</button>
+<button class="nav-btn" onclick="toggleSidebar()">Capítulos</button><button id="lang-toggle" onclick="toggleLang()">EN</button>
 </div>
 </header>
 <div id="stage">
@@ -2854,5 +2873,656 @@ setTimeout(function() {
   });
 }, 120);
 </script>
+
+<script>
+/* ── Language toggle — DOM walker (preserves canvas/animations) ──────────── */
+window._langState = 'pt';
+
+const LANG_PAIRS = [
+  [`Entrei no FE1 com experiência em procurement, mas construindo do zero minha base em SAP Ariba e no papel de Solution Advisor. Saio com 27 interações acompanhadas, CEI 5,78, exposição a diferentes momentos da jornada do cliente e iniciativas de IA que transformaram aprendizado em aplicação. O próximo passo é converter essa base em contribuições progressivamente mais ativas.`,`I entered FE1 with procurement experience, but building from scratch my foundation in SAP Ariba and in the Solution Advisor role. I leave with 27 interactions followed, CEI 5.78, exposure to different moments of the client journey and AI initiatives that transformed learning into application. The next step is to convert this foundation into progressively more active contributions.`],
+  [`A visão estratégica foi estabelecida antes da demonstração, criando contexto para o roadmap e as capacidades da solução. A sessão reforçou a importância de posicionar Next Generation além das funcionalidades, conectando IA, automação inteligente e simplificação da experiência a produtividade e objetivos de transformação.`,`The strategic vision was established before the demonstration, creating context for the roadmap and solution capabilities. The session reinforced the importance of positioning Next Generation beyond features, connecting AI, intelligent automation and experience simplification to productivity and transformation objectives.`],
+  [`Como Solution Advisor de Supply Chain Management, ampliou a visão sobre a atuação de SA para além de Spend Management. Como AI Champion, teve papel importante no desenvolvimento com IA e Claude Code — apoiando construção, troubleshooting e aprimoramento das ferramentas desenvolvidas durante o FE1.`,`As a Supply Chain Management Solution Advisor, expanded the view of the SA role beyond Spend Management. As AI Champion, played an important role in AI development and Claude Code — supporting construction, troubleshooting and improvement of tools developed during FE1.`],
+  [`As soluções foram posicionadas de acordo com pontos fortes e casos de uso. Uma recomendação de Contract Management deve partir do ciclo de vida contratual, da governança, das integrações e dos requisitos do cliente — não da tentativa de posicionar uma única solução para todos os cenários.`,`The solutions were positioned according to strengths and use cases. A Contract Management recommendation must start from the contract lifecycle, governance, integrations and client requirements — not from the attempt to position a single solution for all scenarios.`],
+  [`Processos de sourcing podem ser padronizados e automatizados para ampliar transparência, colaboração, competição entre fornecedores e qualidade da decisão. O presenter conectou as capacidades da solução aos objetivos de Procurement, em vez de se limitar às funcionalidades.`,`Sourcing processes can be standardised and automated to expand transparency, collaboration, supplier competition and decision quality. The presenter connected the solution capabilities to Procurement objectives, rather than limiting to features.`],
+  [`Participação em sessões relacionadas a clientes, incluindo discussões sobre processos de Buying, necessidades, requisitos e acessibilidade, ampliando a compreensão sobre como diferentes contextos e requisitos influenciam a abordagem e o conteúdo das reuniões.`,`Participation in client-related sessions, including discussions about Buying processes, needs, requirements and accessibility, expanding understanding of how different contexts and requirements influence the approach and content of meetings.`],
+  [`Foi o Account Executive relacionado à maior parte das oportunidades e sessões de clientes acompanhadas por meio de shadowing durante o FE1. Essa exposição permitiu observar diferentes contextos, objetivos comerciais e dinâmicas de reuniões com clientes.`,`Was the Account Executive related to most client opportunities and sessions followed through shadowing during FE1. This exposure allowed observing different contexts, commercial objectives and client meeting dynamics.`],
+  [`Combinar inovação com mensagem clara de continuidade evita criar insegurança sobre a transição. Next Generation foi conectado a benefícios concretos: melhor experiência do usuário, produtividade, qualidade da decisão e maior adoção dos processos.`,`Combining innovation with a clear continuity message avoids creating insecurity about the transition. Next Generation was connected to concrete benefits: better user experience, productivity, decision quality and higher process adoption.`],
+  [`Essas conexões ampliaram minha visão além do produto, permitindo compreender melhor tecnologia, geração de demanda, dinâmicas comerciais, colaboração cross-LoB, desenvolvimento com IA e o contexto regional de Finance & Spend Management.`,`These connections expanded my vision beyond the product, allowing better understanding of technology, demand generation, commercial dynamics, cross-LoB collaboration, AI development and the regional context of Finance & Spend Management.`],
+  [`O CEI 5,78 representa exposição avançada ao cliente. Todas as atividades foram realizadas na modalidade Learn & Support; portanto, o indicador demonstra amplitude e frequência de exposição, não atuação independente.`,`The CEI 5.78 represents advanced customer exposure. All activities were performed in Learn & Support mode; therefore, the indicator reflects breadth and frequency of exposure, not independent execution.`],
+  [`Os feedbacks recebidos não indicaram apenas o que estudar, mas como evoluir: selecionar melhor, falar mais de valor, tornar perguntas visíveis, questionar construtivamente e criar ciclos de prática e validação.`,`The feedback received did not only indicate what to study, but how to evolve: select better, speak more about value, make questions visible, challenge constructively and create cycles of practice and validation.`],
+  [`Os feedbacks recebidos não indicaram apenas o que estudar, mas como evoluir: selecionar melhor, falar mais de valor, tornar perguntas visíveis, questionar construtivamente e criar ciclos de prática e validação.`,`The feedback received did not only indicate what to study, but how to evolve: select better, speak more about value, make questions visible, challenge constructively and create cycles of practice and validation.`],
+  [`Participou de algumas sessões com clientes originadas por seu trabalho de prospecção, proporcionando visibilidade sobre a ligação entre captação, qualificação e avanço para reuniões com clientes.`,`Participated in some client sessions originated from prospecting work, providing visibility into the link between prospecting, qualification and advancing to client meetings.`],
+  [`Após a sessão de discovery com o BNDES, produzi um conjunto de documentos com apoio de IA — transformando as observações da sessão em material estruturado para o time e para o cliente.`,`After the discovery session with BNDES, I produced a set of documents with AI support — transforming session observations into structured material for the team and client.`],
+  [`Sistema que transforma transcrições de reuniões em visões executivas, contexto de conta e narrativas de valor para Spend Management — acelerando a preparação para demos e follow-ups.`,`System that transforms meeting transcripts into executive views, account context and value narratives for Spend Management — accelerating preparation for demos and follow-ups.`],
+  [`Os debriefs após as sessões ajudaram a discutir perguntas, compreender decisões tomadas durante as reuniões e comparar o funcionamento real da ferramenta com o conteúdo formal.`,`Post-session debriefs helped discuss questions, understand decisions made during meetings and compare real tool behavior with formal content.`],
+  [`As perguntas eram feitas diretamente aos SAs nos shadowings, ao buddy e a outros stakeholders — mas o processo nem sempre era consolidado ou tornado visível para o mentor.`,`Questions were asked directly to SAs in shadowings, to the buddy and other stakeholders — but the process was not always consolidated or made visible to the mentor.`],
+  [`Questionar uma abordagem não significa ser anti-vendas. O papel do SA é contribuir com a perspectiva do cliente, mantendo postura construtiva e comercialmente responsável.`,`Questioning an approach does not mean being anti-sales. The SA's role is to contribute the client's perspective, maintaining a constructive and commercially responsible posture.`],
+  [`Sistemas legados criam resistência à mudança. A discovery precisa mapear as atividades manuais que geram mais dor — elas se tornam os argumentos mais fortes de automação.`,`Legacy systems create resistance to change. The discovery must map the manual activities that generate the most pain — they become the strongest automation arguments.`],
+  [`Demonstrar o processo completo — do requisitante ao fornecedor — facilita a identificação de gaps e oportunidades de automação que o cliente reconhece imediatamente.`,`Demonstrating the complete process — from requester to supplier — facilitates the identification of gaps and automation opportunities that the client immediately recognizes.`],
+  [`O ecossistema Ariba ganha mais força quando apresentado de forma integrada — automação ponta a ponta é o argumento central para clientes com processos fragmentados.`,`The Ariba ecosystem gains more strength when presented in an integrated way — end-to-end automation is the central argument for clients with fragmented processes.`],
+  [`Saio com 27 interações acompanhadas, CEI 5,78, exposição a diferentes momentos da jornada do cliente e iniciativas de IA que transformaram aprendizado em aplicação.`,`I leave with 27 interactions followed, CEI 5.78, exposure to different moments of the client journey and AI initiatives that transformed learning into application.`],
+  [`Na sessão da Panvel, o cliente parecia precisar primeiro de clareza sobre recuperação, problemas atuais e ownership — antes de uma conversa orientada a upselling.`,`In the Panvel session, the client seemed to first need clarity about recovery, current problems and ownership — before an upselling-oriented conversation.`],
+  [`Process Mining com Signavio cria uma base objetiva para a conversa de transformação — dados reais substituem percepções e aceleram o alinhamento sobre onde agir.`,`Process Mining with Signavio creates an objective foundation for the transformation conversation — real data replaces perceptions and accelerates alignment on where to act.`],
+  [`Não basta fazer perguntas em diferentes momentos. Também é importante consolidar os principais casos e demonstrar como essas discussões influenciam o raciocínio.`,`Asking questions at different moments is not enough. It is also important to consolidate key cases and demonstrate how these discussions influence reasoning.`],
+  [`Ajudou a compreender como o outreach acontece no dia a dia, o que ocorre nas primeiras calls e como Solution Advisory pode apoiar quando uma oportunidade avança.`,`Helped understand how outreach happens day-to-day, what occurs in first calls and how Solution Advisory can support when an opportunity advances.`],
+  [`Continuar buscando feedback sobre os protótipos, aprimorar o uso de Claude Code e explorar como práticas de IA podem apoiar SAs em diferentes linhas de negócio.`,`Continue seeking feedback on prototypes, improve Claude Code usage and explore how AI practices can support SAs across different lines of business.`],
+  [`Conjunto conectado de recursos criados com IA para apoiar o aprendizado, a preparação para o Field e a construção de narrativas no contexto de Spend Management.`,`Connected set of resources developed with AI to support learning, Field preparation and narrative building in the Spend Management context.`],
+  [`Histórias de clientes concretas são mais eficazes que slides de funcionalidades para gerar demanda em eventos — Reforma Tributária foi o hook contextual ideal.`,`Concrete customer stories are more effective than feature slides for generating demand at events — Tax Reform was the ideal contextual hook.`],
+  [`Clientes com contratos no S/4HANA precisam entender a complementaridade com Ariba antes de enxergar valor adicional — a demo precisa partir do que eles já têm.`,`Clients with contracts in S/4HANA need to understand the complementarity with Ariba before seeing additional value — the demo must start from what they already have.`],
+  [`Automação de RFQs transforma processo manual e lento em vantagem competitiva — o argumento de tempo economizado é imediato e tangível para qualquer comprador.`,`RFQ automation transforms a manual and slow process into a competitive advantage — the time-saved argument is immediate and tangible for any buyer.`],
+  [`Conhecer os limites da solução é tão importante quanto as capacidades — declarar limitações com clareza evita expectativas incorretas e aumenta credibilidade.`,`Knowing the solution's limits is as important as its capabilities — declaring limitations clearly avoids incorrect expectations and increases credibility.`],
+  [`Conhecimento de SAP Ariba alinhado ao esperado para a etapa, mas o overview apresentado tinha mais detalhes do que uma conversa típica com cliente exigiria.`,`SAP Ariba knowledge aligned with expectations for the stage, but the overview presented had more detail than a typical client conversation would require.`],
+  [`A digitalização do ciclo completo RFQ–pedido–fornecedor reduz erros, cria rastreabilidade automática e é argumento de valor imediato para times de compras.`,`The digitalization of the complete RFQ–order–supplier cycle reduces errors, creates automatic traceability and is an immediate value argument for procurement teams.`],
+  [`A migração para Next Gen é oportunidade de reinventar processos, não só preservar o existente — a narrativa deve mostrar o futuro, não apenas a transição.`,`Migration to Next Gen is an opportunity to reinvent processes, not just preserve the existing — the narrative must show the future, not just the transition.`],
+  [`Apresentar o roadmap como resposta direta às dores atuais reposiciona a conversa de problema para solução — o cliente enxerga o futuro, não só a crítica.`,`Presenting the roadmap as a direct response to current pain points repositions the conversation from problem to solution — the client sees the future, not just the critique.`],
+  [`Levar perguntas e casos prioritários de forma estruturada para as conversas de mentoria, compartilhando a dúvida, a interpretação e o que foi observado.`,`Bring priority questions and cases in a structured way to mentoring conversations, sharing the doubt, the interpretation and what was observed.`],
+  [`Em contexto de expansão, o cliente quer entender o valor adicional sobre o que já possui — catálogos de serviços e SLP complementam o que está ativo.`,`In an expansion context, the client wants to understand the additional value over what they already have — service catalogs and SLP complement what is already active.`],
+  [`Entender o cenário atual antes de posicionar o portfólio evita oferecer soluções para problemas inexistentes — a escuta ativa vem antes da narrativa.`,`Understanding the current scenario before positioning the portfolio avoids offering solutions to non-existent problems — active listening comes before the narrative.`],
+  [`Conectar capacidade de IA a um processo específico — sourcing, contratos, compliance — é mais convincente do que apresentar IA como camada genérica.`,`Connecting AI capability to a specific process — sourcing, contracts, compliance — is more convincing than presenting AI as a generic layer.`],
+  [`O ciclo completo do fornecedor — do cadastro à transação — fica mais claro quando apresentado end-to-end com casos reais de empresas do mesmo setor.`,`The complete supplier lifecycle — from registration to transaction — becomes clearer when presented end-to-end with real cases from companies in the same sector.`],
+  [`Supply Risk transforma a gestão de fornecedores de reativa para proativa — argumento forte em mercados voláteis e para empresas com cadeia global.`,`Supply Risk transforms supplier management from reactive to proactive — a strong argument in volatile markets and for companies with global supply chains.`],
+  [`Quando uma agenda proposta não parece alinhada ao momento do cliente, o Solution Advisor pode discutir alternativas internamente antes da sessão.`,`When a proposed agenda does not seem aligned with the client's moment, the Solution Advisor can discuss alternatives internally before the session.`],
+  [`Como o estudo do portfólio, os ambientes de demonstração e a exposição ao Field se converteram em preparação, análise e primeiras contribuições.`,`How the portfolio study, demo environments and Field exposure converted into preparation, analysis and first contributions.`],
+  [`Contexto de entendimento de escopo e processos, no qual a exposição foi convertida em uma contribuição estruturada de documentação e follow-up.`,`Scope and process understanding context, in which the exposure was converted into a structured documentation and follow-up contribution.`],
+  [`Instabilidade técnica compromete a confiança do usuário. Antes de avançar na adoção, é preciso endereçar os bloqueios atuais com credibilidade.`,`Technical instability undermines user trust. Before advancing adoption, current blockers must be addressed with credibility.`],
+  [`Processos fora da ferramenta (logística reversa) precisam ser mapeados — revelam gaps e oportunidades de automação que o cliente ainda não viu.`,`Processes outside the tool (reverse logistics) need to be mapped — they reveal gaps and automation opportunities the client has not yet seen.`],
+  [`Em empresas com S/4HANA existente, a discovery precisa mapear o que já está configurado — o valor de Ariba aparece nos gaps, não na duplicação.`,`In companies with existing S/4HANA, the discovery must map what is already configured — the value of Ariba appears in the gaps, not in duplication.`],
+  [`A combinação S/4HANA + Ariba + Business Network cria um argumento de plataforma muito mais forte do que posicionar as soluções separadamente.`,`The combination of S/4HANA + Ariba + Business Network creates a much stronger platform argument than positioning the solutions separately.`],
+  [`Oportunidade de praticar narrativa, conexão capacidade–benefício e tratamento de perguntas ao vivo — com audiência real e feedback imediato.`,`Opportunity to practice narrative, capability–benefit connection and live question handling — with a real audience and immediate feedback.`],
+  [`Acessibilidade digital é requisito de negócio e compliance — especialmente em organizações com alta diversidade e inclusão como política.`,`Digital accessibility is a business and compliance requirement — especially in organisations with high diversity and inclusion as policy.`],
+  [`Objeções sobre migração devem ser tratadas com dados de estabilidade e exemplos reais de transição bem-sucedida — não apenas com roadmap.`,`Migration objections must be addressed with stability data and real examples of successful transitions — not just with roadmap.`],
+  [`Problemas pós-go-live revelam gaps de adoção, não de produto. Suporte e engajamento contínuo são tão importantes quanto a implementação.`,`Post-go-live problems reveal adoption gaps, not product gaps. Continuous support and engagement are just as important as implementation.`],
+  [`Ajudou a compreender as principais finalidades e conceitos de BTP e como essa camada se relaciona com SAP Ariba e com o ecossistema SAP.`,`Helped understand the main purposes and concepts of BTP and how this layer relates to SAP Ariba and the SAP ecosystem.`],
+  [`Primeira vez que o aprendizado do Field foi convertido em uma entrega concreta — da observação ao material compartilhado com o cliente.`,`First time Field learning was converted into a concrete deliverable — from observation to material shared with the client.`],
+  [`Aplicação dos conhecimentos do ciclo a um problema real de cliente — com discovery, proposta de valor, posicionamento e storytelling.`,`Application of cycle knowledge to a real client problem — with discovery, value proposition, positioning and storytelling.`],
+  [`Aplicação dos conhecimentos do ciclo a um problema real de cliente — com discovery, proposta de valor, posicionamento e storytelling.`,`Application of cycle knowledge to a real client problem — with discovery, value proposition, positioning and storytelling.`],
+  [`O FE1 construiu exposição, repertório e readiness.
+O próximo ciclo transforma essa base em participação progressivamente mais ativa.`,`FE1 built exposure, repertoire and readiness.
+The next cycle transforms this foundation into progressively more active participation.`],
+  [`Ampliou a exposição à perspectiva de BTP e à forma como a solução se conecta a cenários mais amplos de arquitetura e transformação.`,`Expanded exposure to the BTP perspective and how the solution connects to broader architecture and transformation scenarios.`],
+  [`SAP Ariba não é uma ferramenta de compras isolada. É o processo inteiro, do pedido ao pagamento, com integração nativa ao S/4HANA.`,`SAP Ariba is not an isolated procurement tool. It is the entire process, from requisition to payment, with native S/4HANA integration.`],
+  [`Joule ressoa mais quando apresentado como extensão das capacidades existentes do cliente, não como ferramenta isolada ou futura.`,`Joule resonates more when presented as an extension of the client's existing capabilities, not as an isolated or future tool.`],
+  [`Encerrei o FE1 com mais de três vezes a exposição inicialmente planejada e um CEI de 5,78, classificado como Advanced Exposure.`,`I completed FE1 with more than three times the initially planned exposure and a CEI of 5.78, classified as Advanced Exposure.`],
+  [`Primeira contribuição estruturada além da observação — síntese executiva e follow-up após sessão de discovery com cliente real.`,`First structured contribution beyond observation — executive summary and follow-up after a discovery session with a real client.`],
+  [`Preparando versões mais curtas da narrativa, estruturadas por persona, dor, impacto, capacidade, benefício e caso de uso de IA.`,`Preparing shorter narrative versions, structured by persona, pain, impact, capability, benefit and AI use case.`],
+  [`Clientes, desafios e momentos da jornada que ampliaram minha compreensão sobre SAP Ariba e sobre o papel do Solution Advisor.`,`Clients, challenges and journey moments that expanded my understanding of SAP Ariba and the Solution Advisor role.`],
+  [`Estruturar pontos de vista com base em evidências observadas, impacto potencial para o cliente e uma alternativa recomendada.`,`Structure viewpoints based on observed evidence, potential client impact and a recommended alternative.`],
+  [`Realizar primeiro um knowledge check com Orlando e, quando estiver preparada, ampliar a apresentação para o restante do time.`,`First complete a knowledge check with Orlando and, when ready, expand the presentation to the rest of the team.`],
+  [`Entrei no FE1 com experiência em procurement, mas construindo do zero minha base em SAP Ariba e no papel de Solution Advisor.`,`I entered FE1 with procurement experience, but building from scratch my foundation in SAP Ariba and in the Solution Advisor role.`],
+  [`O cliente entende valor quando a capacidade SAP é conectada diretamente ao problema que ele reconhece como prioritário.`,`The client understands value when SAP capability is directly connected to the problem they recognize as a priority.`],
+  [`Desenvolver maior confiança para compartilhar perspectivas internas de forma clara, construtiva e orientada ao cliente.`,`Develop greater confidence to share internal perspectives clearly, constructively and client-oriented.`],
+  [`Transforma a preparação para o Field em um processo mais rápido, estruturado e conectado ao contexto real dos clientes.`,`Transforms Field preparation into a faster, more structured process connected to the real client context.`],
+  [`Os valores de baseline e alvo foram definidos no início do FE1. O marcador ciano é ajustável e persiste no navegador.`,`Baseline and target values were set at the start of FE1. The cyan marker is adjustable and persists in the browser.`],
+  [`Poderia ter definido imediatamente uma data para a segunda validação, transformando o feedback em um ciclo com prazo.`,`Could have immediately set a date for the second validation, turning feedback into a cycle with a deadline.`],
+  [`Módulo central de requisições e pedidos. Conecta o requisitante ao fornecedor com controles automáticos de política.`,`Core requisition and purchase order module. Connects requester to supplier with automatic policy controls.`],
+  [`O FE1 ampliou minha exposição. O CE2 transforma essa base em capacidade. O FE2 aproxima essa capacidade da execução.`,`FE1 expanded my exposure. CE2 transforms this foundation into capability. FE2 brings this capability closer to execution.`],
+  [`Next Gen SAP Ariba não é só uma atualização técnica — é a promessa de melhor experiência, maior adoção e IA nativa.`,`Next Gen SAP Ariba is not just a technical update — it is the promise of better experience, higher adoption and native AI.`],
+  [`Continuar utilizando debriefs para transformar observação em raciocínio próprio, em vez de apenas acumular sessões.`,`Continue using debriefs to transform observation into independent reasoning, rather than just accumulating sessions.`],
+  [`Cada planeta é uma solução ou capacidade introduzida durante o FE1 — conectados ao campo e à experimentação com IA`,`Each planet is a solution or capability introduced during FE1 — connected to the field and AI experimentation`],
+  [`Condução digital de RFIs, RFPs e leilões. Padroniza propostas, gera comparação automática e documenta o processo.`,`Digital management of RFIs, RFPs and auctions. Standardises proposals, generates automatic comparison and documents the process.`],
+  [`O conhecimento construído foi aplicado em contextos reais — sínteses, análises e contribuições orientadas por IA.`,`The knowledge built was applied in real contexts — syntheses, analyses and AI-guided contributions.`],
+  [`Completei o primeiro knowledge check e decidi fortalecer a narrativa antes de apresentá-la a uma audiência maior.`,`Completed the first knowledge check and decided to strengthen the narrative before presenting it to a larger audience.`],
+  [`A rede de fornecedores conectada resolve cadastro, qualificação, colaboração e transações em um único ambiente.`,`The connected supplier network resolves registration, qualification, collaboration and transactions in a single environment.`],
+  [`Conjunto de ferramentas desenvolvidas para acelerar o aprendizado e a preparação para atuações customer-facing.`,`Set of tools developed to accelerate learning and preparation for customer-facing engagements.`],
+  [`Poderia buscar o mentor de forma mais proativa para discutir perguntas, casos e aprendizados ao longo do ciclo.`,`Could have sought the mentor more proactively to discuss questions, cases and learnings throughout the cycle.`],
+  [`Uma leitura honesta das evidências construídas no FE1 e das capacidades que quero desenvolver no próximo ciclo.`,`An honest reading of the evidence built in FE1 and the capabilities I want to develop in the next cycle.`],
+  [`Supplier Lifecycle & Performance: monitoramento contínuo de risco, documentação de compliance e avaliação.`,`Supplier Lifecycle & Performance: continuous risk monitoring, compliance documentation and evaluation.`],
+  [`Problemas aparecem como "atraso no fechamento", "estoque parado" ou "processo manual" — não como KPIs formais.`,`Problems appear as "delayed closing", "stuck inventory" or "manual process" — not as formal KPIs.`],
+  [`Transformei conteúdos dispersos em um ambiente de aprendizado mais conectado, navegável e aplicável ao Field.`,`I transformed dispersed content into a more connected, navigable and Field-applicable learning environment.`],
+  [`Apoiar uma sequência de outreach e participar de uma futura sessão em conjunto caso uma oportunidade avance.`,`Support an outreach sequence and participate in a future joint session if an opportunity advances.`],
+  [`Ampliou a exposição à liderança regional de Finance & Spend Management e ao contexto mais amplo da área.`,`Expanded exposure to the regional Finance & Spend Management leadership and the broader context of the area.`],
+  [`Espaços de trabalho por contrato: minutas, redlines, aprovação, assinatura e monitoramento de conformidade.`,`Contract workspaces: drafts, redlines, approval, signature and compliance monitoring.`],
+  [`Ambiente integrado de aprendizagem que consolidou a base teórica e prática de SAP Ariba e Spend Management.`,`Integrated learning environment that consolidated the theoretical and practical foundation of SAP Ariba and Spend Management.`],
+  [`Nem toda reunião pede uma demo. A etapa da oportunidade determina a profundidade e o objetivo da conversa.`,`Not every meeting calls for a demo. The opportunity stage determines the depth and objective of the conversation.`],
+  [`O CEI 5,78 representa exposição avançada ao cliente. Todas as atividades foram realizadas
+na modalidade `,`The CEI 5.78 represents advanced customer exposure. All activities were performed
+in `],
+  [`Experiência de compra guiada para o usuário final. Interface tipo e-commerce com políticas automáticas.`,`Guided buying experience for end users. E-commerce-style interface with automatic policies.`],
+  [`Protótipo de análise para mapear processos do cliente, identificar gaps e construir narrativa de valor.`,`Analysis prototype to map client processes, identify gaps and build value narrative.`],
+  [`Levar aprendizados dos debriefs para dry-runs, novas perguntas e futuras contribuições customer-facing.`,`Bring debrief learnings to dry-runs, new questions and future customer-facing contributions.`],
+  [`Quanto mais complexo o assunto, maior a importância de criar âncoras para que a audiência não se perca.`,`The more complex the subject, the more important it is to create anchors so the audience does not get lost.`],
+  [`Rede comprador–fornecedor. 700k+ empresas. Troca eletrônica de POs, ASNs, notas fiscais em tempo real.`,`Buyer–supplier network. 700k+ companies. Electronic exchange of POs, ASNs and invoices in real time.`],
+  [`Saber o que mostrar, quando simplificar o fluxo e quando interromper vale mais do que apresentar tudo.`,`Knowing what to show, when to simplify the flow and when to stop is worth more than presenting everything.`],
+  [`Atividades manuais, baixa integração e falta de visibilidade aparecem em empresas de todos os setores.`,`Manual activities, low integration and lack of visibility appear in companies across all sectors.`],
+  [`Assumir pequenas seções, realizar dry-runs e ampliar gradualmente minha participação customer-facing.`,`Take on small sections, conduct dry-runs and gradually expand my customer-facing participation.`],
+  [`Priorizar persona, dor, impacto e benefício, utilizando a lógica feature → so what → business impact.`,`Prioritize persona, pain, impact and benefit, using the feature → so what → business impact logic.`],
+  [`Uma boa demo não é a que mostra mais; é a que mostra o necessário para sustentar a mensagem de valor.`,`A good demo is not the one that shows more; it is the one that shows what is necessary to sustain the value message.`],
+  [`Uma demo eficaz responde ao contexto revelado pelo cliente — não exibe funcionalidades em sequência.`,`An effective demo responds to the context revealed by the client — it does not display features in sequence.`],
+  [`A mesma solução precisa ser apresentada de formas diferentes para compradores, gestores e diretores.`,`The same solution needs to be presented differently to buyers, managers and directors.`],
+  [`Contribuiu para a aproximação com o processo de Demand Generation e para a conexão com Giovanna Oda.`,`Contributed to engagement with the Demand Generation process and connection with Giovanna Oda.`],
+  [`A visão integrada é o argumento de plataforma — mais forte do que posicionar módulos separadamente.`,`The integrated view is the platform argument — stronger than positioning modules separately.`],
+  [`Fundamentos de IA e plataforma que embasam as ferramentas construídas e a preparação para o Field.`,`AI and platform fundamentals that underpin the tools built and Field preparation.`],
+  [`Nova geração Ariba: interface modernizada, integração SAP BTP, experiência unificada com S/4HANA.`,`New generation Ariba: modernised interface, SAP BTP integration, unified experience with S/4HANA.`],
+  [`Sourcing, Contracts, Guided Buying, SLP e Business Network resolvem partes distintas do processo.`,`Sourcing, Contracts, Guided Buying, SLP and Business Network solve distinct parts of the process.`],
+  [`Ciclo de vida do fornecedor: onboarding, qualificação, risco, performance e scorecard integrado.`,`Supplier lifecycle: onboarding, qualification, risk, performance and integrated scorecard.`],
+  [`Reconhecer quando propor, quando recuar e quando o cliente ainda não está pronto para inovação.`,`Recognizing when to propose, when to step back and when the client is not yet ready for innovation.`],
+  [`Conhecer a solução permite explicar o produto; conhecer o negócio permite aconselhar o cliente.`,`Knowing the solution allows explaining the product; knowing the business allows advising the client.`],
+  [`Joule não é uma ferramenta separada. É IA integrada ao fluxo de trabalho existente do cliente.`,`Joule is not a separate tool. It is AI integrated into the client's existing workflow.`],
+  [`Apresentações podem ter espinha dorsal comum, mas precisam parecer feitas para aquele cliente.`,`Presentations can share a common backbone but must feel made for that specific client.`],
+  [`O maior desafio não é entender o produto; é compreender por que o cliente opera daquela forma.`,`The greatest challenge is not understanding the product; it is understanding why the client operates that way.`],
+  [`Maturidade comercial é continuar contribuindo quando a oportunidade não avança como esperado.`,`Commercial maturity is continuing to contribute when the opportunity does not advance as expected.`],
+  [`Copiloto de IA da SAP integrado aos processos e dados de negócio. Quatro modos de interação.`,`SAP AI copilot integrated into business processes and data. Four interaction modes.`],
+  [`atuação independente — o indicador demonstra amplitude e frequência de exposição ao cliente.`,`independent execution — the indicator demonstrates breadth and frequency of customer exposure.`],
+  [`Ecossistema de aprendizagem, Spend Discovery-to-Value Copilot e aplicação prática no BNDES.`,`Learning ecosystem, Spend Discovery-to-Value Copilot and practical application at BNDES.`],
+  [`Conhecer a função de cada módulo é pré-requisito para conectar capacidade à dor do cliente.`,`Knowing each module's function is a prerequisite for connecting capability to client pain.`],
+  [`O argumento mais forte para Joule começa pelo que o cliente já faz, não pelo que Joule faz.`,`The strongest argument for Joule starts from what the client already does, not what Joule does.`],
+  [`Criar um ciclo mais visível entre shadowing, debrief, pergunta, aplicação e nova validação.`,`Create a more visible cycle between shadowing, debrief, question, application and new validation.`],
+  [`A pergunta certa não é "o que a IA faz?" mas "qual processo fica melhor com IA e por quê?"`,`The right question is not "what does AI do?" but "which process improves with AI and why?"`],
+  [`Conheci a estratégia de outreach e qualificação, mas não acompanhei sua execução completa.`,`I learned the outreach and qualification strategy, but did not follow its complete execution.`],
+  [`Boas perguntas de discovery revelam como o cliente opera, não só o que ele quer comprar.`,`Good discovery questions reveal how the client operates, not just what they want to buy.`],
+  [`Entender o processo e as restrições do cliente vem antes de posicionar qualquer solução.`,`Understanding the client's process and constraints comes before positioning any solution.`],
+  [`As ativações foram construídas, mas ainda precisam de validação recorrente com usuários.`,`The activations were built, but still need recurring validation with users.`],
+  [`Organizar conteúdo complexo com pontos de ancoragem reforçados ao longo da apresentação.`,`Organize complex content with anchor points reinforced throughout the presentation.`],
+  [`Reconhecer limites da solução com clareza aumenta credibilidade mais do que ignorá-los.`,`Acknowledging solution limits clearly increases credibility more than ignoring them.`],
+  [`Ferramenta de análise construída para apoiar o ciclo de discovery e narrativa de valor.`,`Analysis tool built to support the discovery and value narrative cycle.`],
+  [`A narrativa se fortalece quando o impacto pode ser associado a um KPI ou benchmark SAP.`,`The narrative strengthens when the impact can be associated with a KPI or SAP benchmark.`],
+  [`Visão estratégica SAP e SAP Ariba Next Generation · Presentation · Learn & Support`,`SAP strategic vision and SAP Ariba Next Generation · Presentation · Learn & Support`],
+  [`Próximo passo: validar essa evolução em uma primeira contribuição guiada para cliente.`,`Next step: validate this evolution in a first guided client contribution.`],
+  [`Testar com SAs experientes e avaliar precisão, utilidade, clareza e economia de tempo.`,`Test with experienced SAs and evaluate accuracy, utility, clarity and time savings.`],
+  [`Contexto preservado, conteúdo mais navegável e base estruturada para próximos passos.`,`Context preserved, more navigable content and structured foundation for next steps.`],
+  [`Preparação mais estruturada para atividades do Field — demos, discoveries, follow-ups`,`More structured preparation for Field activities — demos, discoveries, follow-ups`],
+  [`Feedbacks e direcionamentos recebidos durante o FE1 — sínteses, não citações literais`,`Feedback and guidance received during FE1 — syntheses, not literal quotes`],
+  [`Reuniões canceladas, demos que travam e oportunidades perdidas fazem parte do Field.`,`Cancelled meetings, stalled demos and lost opportunities are part of the Field.`],
+  [`O próximo passo é converter essa base em contribuições progressivamente mais ativas.`,`The next step is to convert this foundation into progressively more active contributions.`],
+  [`Discovery, demos, customer success, demand generation, adoção, expansão e inovação.`,`Discovery, demos, customer success, demand generation, adoption, expansion and innovation.`],
+  [`Feature → so what → business impact é a lógica que transforma produto em argumento.`,`Feature → so what → business impact is the logic that transforms product into argument.`],
+  [`Posicionar Next Gen como evolução, não substituição, reduz resistência à migração.`,`Positioning Next Gen as evolution, not replacement, reduces migration resistance.`],
+  [`Revisar uma RFX concluída, acompanhar uma ativa e apoiar uma seção com supervisão.`,`Review a completed RFX, follow an active one and support a section with supervision.`],
+  [`O que superou o plano, o que foi consolidado e o que avança para o próximo ciclo.`,`What exceeded the plan, what was consolidated, and what advances to the next cycle.`],
+  [`O argumento de rede é o diferenciador — não uma feature, mas um efeito de escala.`,`The network argument is the differentiator — not a feature, but a scale effect.`],
+  [`Apoiar uma ação de outreach e acompanhar a primeira conversa originada com a SDE.`,`Support an outreach action and follow the first conversation originated with the SDE.`],
+  [`Observei diferentes estilos de discovery, demonstração e tratamento de objeções.`,`I observed different styles of discovery, demonstration and objection handling.`],
+  [`Meu primeiro overview trouxe mais detalhes de produto do que a narrativa exigia.`,`My first overview brought more product detail than the narrative required.`],
+  [`Escuta ativa durante a demo muda o rumo da conversa mais do que qualquer slide.`,`Active listening during the demo changes the direction of the conversation more than any slide.`],
+  [`Passei a reconhecer diferenças entre problemas de produto, integração e adoção.`,`I started recognizing differences between product, integration and adoption problems.`],
+  [`Desenvolvi base para avançar de Learn & Support para contribuições guiadas.`,`I built a foundation to advance from Learn & Support to guided contributions.`],
+  [`Converter preparação em contribuição progressivamente mais ativa e consistente.`,`Convert preparation into progressively more active and consistent contribution.`],
+  [`Prática de síntese executiva e aplicação real de IA em uma atividade do Field.`,`Executive synthesis practice and real AI application in a Field activity.`],
+  [`Estrutura de valor: funcionalidade → o que permite fazer → impacto no negócio.`,`Value structure: capability → what it enables → business impact.`],
+  [`Objeções indicam o que o cliente realmente precisa entender antes de avançar.`,`Objections indicate what the client really needs to understand before moving forward.`],
+  [`Combinei cursos, enablements, prática nos ambientes e observação de clientes.`,`I combined courses, enablements, environment practice and client observation.`],
+  [`Conexão entre conteúdo formal de cursos e situações reais observadas em campo`,`Connection between formal course content and real situations observed in the field`],
+  [`Comecei a conectar contexto, capacidade SAP, benefício e resultado esperado.`,`I started connecting context, SAP capability, benefit and expected outcome.`],
+  [`Contribuição em escopos definidos com orientação adequada ao estágio do FE1.`,`Contribution in defined scopes with guidance appropriate to the FE1 stage.`],
+  [`O mesmo impacto de negócio pode aparecer com nomes completamente diferentes.`,`The same business impact can appear with completely different names.`],
+  [`Ambiente integrado de estudo de Spend Management desenvolvido durante o FE1`,`Integrated Spend Management study environment developed during FE1`],
+  [`Plataforma que conecta dados, processos e IA — fundação do ecossistema SAP.`,`Platform that connects data, processes and AI — foundation of the SAP ecosystem.`],
+  [`No BNDES, estruturei sumário interno e realizei o follow-up com o cliente.`,`At BNDES, I structured an internal summary and followed up with the client.`],
+  [`Construí conexões com SAs, mentor, buddy, SDEs e colegas de outros países.`,`I built connections with SAs, mentor, buddy, SDEs and colleagues from other countries.`],
+  [`Evolução de módulos isolados para uma visão integrada de Spend Management.`,`Evolution from isolated modules to an integrated Spend Management vision.`],
+  [`Evolução de Spend Management com experiência integrada e orientada por IA.`,`Evolution of Spend Management with integrated, AI-driven experience.`],
+  [`SAP Ariba Next Generation · Continuidade e inovação · Learn & Support`,`SAP Ariba Next Generation · Continuity and innovation · Learn & Support`],
+  [`Passei a conectar soluções, processos, integrações e contexto do cliente.`,`I started connecting solutions, processes, integrations and client context.`],
+  [`Centralização de conhecimentos e recursos de SAP Ariba e Spend Management`,`Centralization of SAP Ariba and Spend Management knowledge and resources`],
+  [`Não basta ter a mensagem correta; ela precisa aparecer no momento certo.`,`Having the right message is not enough; it must appear at the right moment.`],
+  [`Ligação entre captação, qualificação e avanço para reuniões com clientes`,`Link between prospecting, qualification and advancing to client meetings`],
+  [`Transformar o repertório do FE1 em atuação mais estruturada e aplicável.`,`Transform the FE1 repertoire into more structured and applicable action.`],
+  [`Geração de visão executiva por cliente com sinais de valor identificados`,`Generation of executive view per client with identified value signals`],
+  [`Estratégia de SDE e conexão com novas oportunidades de Spend Management`,`SDE strategy and connection to new Spend Management opportunities`],
+  [`Transformei lacunas de aprendizagem em experimentações práticas com IA.`,`I transformed learning gaps into practical AI experiments.`],
+  [`Análise automática de transcrições de discovery e reuniões com clientes`,`Automatic analysis of discovery and client meeting transcripts`],
+  [`De tarefas delimitadas à coordenação de objetivos com múltiplas etapas.`,`From bounded tasks to multi-step objective coordination.`],
+  [`Solution Advisor de Supply Chain Management · AI Champion (Claude Code)`,`Supply Chain Management Solution Advisor · AI Champion (Claude Code)`],
+  [`Realizar dry-runs e solicitar nova validação antes do SAP NOW AI Tour.`,`Conduct dry-runs and request new validation before SAP NOW AI Tour.`],
+  [`Alcancei 27 interações, superando em mais de três vezes a meta do FE1.`,`I reached 27 interactions, exceeding the FE1 target by more than three times.`],
+  [`Transformei aprendizados e inputs do Field em materiais reutilizáveis.`,`I transformed learnings and Field inputs into reusable materials.`],
+  [`Mapeamento de dores recorrentes e integração com contexto de indústria`,`Mapping of recurring pain points and integration with industry context`],
+  [`Clique na barra para registrar onde você está agora em cada dimensão.`,`Click on the bar to record where you are now on each dimension.`],
+  [`Continuidade entre sessão, alinhamento interno e comunicação externa.`,`Continuity between session, internal alignment and external communication.`],
+  [`Ampliei minha rede para acessar perspectivas e oportunidades futuras.`,`I expanded my network to access future perspectives and opportunities.`],
+  [`Organização dos principais pontos da reunião e mapeamento de sistemas`,`Organization of the main meeting points and systems mapping`],
+  [`Contextos, objetivos comerciais e dinâmicas de reuniões com clientes`,`Contexts, commercial objectives and client meeting dynamics`],
+  [`Conectividade com ferramentas, contexto e colaboração entre agentes.`,`Connectivity with tools, context and collaboration between agents.`],
+  [`Busquei um knowledge check com Orlando para validar minha evolução.`,`I sought a knowledge check with Orlando to validate my evolution.`],
+  [`Construí do zero uma base em SAP Ariba e no processo Source-to-Pay.`,`I built from scratch a foundation in SAP Ariba and the Source-to-Pay process.`],
+  [`Desenvolvi leitura mais estruturada de processos, dores e exceções.`,`I developed a more structured reading of processes, pain points and exceptions.`],
+  [`Pratiquei overview, storytelling e navegação nos ambientes de demo.`,`I practiced overview, storytelling and navigation in demo environments.`],
+  [`As etapas da jornada do cliente e o papel do SA em cada uma delas.`,`The stages of the customer journey and the SA's role at each stage.`],
+  [`Gestão de contratos, aprovações, integrações e limites da solução`,`Contract management, approvals, integrations and solution limits`],
+  [`Aprendizagem construída por meio de colaboração cross-functional.`,`Learning built through cross-functional collaboration.`],
+  [`Exposição a discovery, demo, customer success e demand generation`,`Exposure to discovery, demo, customer success and demand generation`],
+  [`Sinais que orientaram a evolução. Conexões que ampliaram a visão.`,`Signals that guided the evolution. Connections that broadened the vision.`],
+  [`Processos progressivamente apoiados por IA, automação e agentes.`,`Processes progressively supported by AI, automation and agents.`],
+  [`Resultados que ultrapassaram os objetivos definidos para o FE1.`,`Results that exceeded the objectives set for FE1.`],
+  [`Processos, sistemas legados e atividades manuais em Procurement`,`Processes, legacy systems and manual activities in Procurement`],
+  [`Busquei sessões em espanhol e contextos além da agenda inicial.`,`I sought sessions in Spanish and contexts beyond the initial agenda.`],
+  [`Mantive registros e reflections consistentes ao longo do ciclo.`,`I maintained consistent records and reflections throughout the cycle.`],
+  [`Visão Next Gen, transição de ambiente e tratamento de objeções`,`Next Gen vision, environment transition and objection handling`],
+  [`Portfólio Ariba e entendimento do cenário atual de Procurement`,`Ariba portfolio and understanding of the current Procurement scenario`],
+  [`Exposição, repertório e readiness para avançar com orientação.`,`Exposure, repertoire and readiness to advance with guidance.`],
+  [`Síntese dos processos discutidos e registro de próximos passos`,`Synthesis of discussed processes and record of next steps`],
+  [`SAP Learning Hub · Enablements · Ambientes Stratus · Debriefs`,`SAP Learning Hub · Enablements · Stratus Environments · Debriefs`],
+  [`Signavio, Process Mining e Business Transformation Management`,`Signavio, Process Mining and Business Transformation Management`],
+  [`Digitalização de RFQs, pedidos e colaboração com fornecedores`,`Digitalization of RFQs, orders and supplier collaboration`],
+  [`Minha exposição foi predominantemente em Learn & Support.`,`My exposure was predominantly in Learn & Support.`],
+  [`Conhecimentos, acessos e entregas construídos durante o FE1.`,`Knowledge, access and deliverables built during FE1.`],
+  [`Passagem do consumo de conteúdo para a criação e aplicação.`,`Transition from content consumption to creation and application.`],
+  [`Aprofundei Next Gen SAP Ariba, Business AI e value selling.`,`I deepened Next Gen SAP Ariba, Business AI and value selling.`],
+  [`Praticar a conexão entre persona, dor, capacidade e impacto`,`Practice the connection between persona, pain, capability and impact`],
+  [`Supply Risk aplicado à governança e gestão de fornecedores`,`Supply Risk applied to supplier governance and management`],
+  [`Apoio à preparação de follow-ups e demos mais direcionados`,`Support for more targeted follow-up and demo preparation`],
+  [`Logística reversa, auditabilidade e operação após o Ariba`,`Reverse logistics, auditability and post-Ariba operation`],
+  [`IA contextualizada nos processos, dados e aplicações SAP.`,`AI contextualized in SAP processes, data and applications.`],
+  [`Quatro modos: informativo, nav., transacional, analítico`,`Four modes: informative, navigational, transactional, analytical`],
+  [`Remediação dos problemas atuais e roadmap Ariba Next Gen`,`Remediation of current problems and Ariba Next Gen roadmap`],
+  [`Soluções, plataforma e IA. Uma base construída do zero.`,`Solutions, platform and AI. A foundation built from scratch.`],
+  [`Desafios pós-adoção em SLP, Sourcing e Business Network`,`Post-adoption challenges in SLP, Sourcing and Business Network`],
+  [`Integração, instabilidade e desafios de adoção do Ariba`,`Integration, instability and Ariba adoption challenges`],
+  [`Ariba Buying para serviços, catálogos e expansão do SLP`,`Ariba Buying for services, catalogs and SLP expansion`],
+  [`SAP Ariba e Joule aplicados à eficiência em Procurement`,`SAP Ariba and Joule applied to Procurement efficiency`],
+  [`Procurement, histórias de clientes e Reforma Tributária`,`Procurement, customer stories and Tax Reform`],
+  [`SLP, Sourcing e Business Network no ciclo do fornecedor`,`SLP, Sourcing and Business Network in the supplier lifecycle`],
+  [`Pessoas e áreas que ampliaram minha visão durante o FE1`,`People and areas that expanded my vision during FE1`],
+  [`Avançar de Learn & Support para participação guiada`,`Advance from Learn & Support to guided participation`],
+  [`Validar ativos de IA com SAs e em casos supervisionados`,`Validate AI assets with SAs and in supervised cases`],
+  [`Protótipo de Análise — Spend Discovery-to-Value Copilot`,`Analysis Prototype — Spend Discovery-to-Value Copilot`],
+  [`Contratos no S/4HANA e complementaridade com SAP Ariba`,`Contracts in S/4HANA and complementarity with SAP Ariba`],
+  [`Conexão-chave · Solution Advisory + AI Experimentation`,`Key connection · Solution Advisory + AI Experimentation`],
+  [`Comuniquei progressos, desafios e lacunas abertamente.`,`I communicated progress, challenges and gaps openly.`],
+  [`Capacidades iniciadas que avançam para o CE2 e o FE2.`,`Initiated capabilities advancing to CE2 and FE2.`],
+  [`Automação de RFQs, comparação de preços e colaboração`,`RFQ automation, price comparison and collaboration`],
+  [`Criei ativos de IA para acelerar meu desenvolvimento.`,`I created AI assets to accelerate my development.`],
+  [`Discovery integrado de processos SAP S/4HANA e Ariba`,`Integrated discovery of SAP S/4HANA and Ariba processes`],
+  [`Os contextos em que o aprendizado ganhou realidade.`,`The contexts where learning became real.`],
+  [`Migração, continuidade e inovação no Ariba Next Gen`,`Migration, continuity and innovation in Ariba Next Gen`],
+  [`S/4HANA, Business Network e requisitos de SAP Ariba`,`S/4HANA, Business Network and SAP Ariba requirements`],
+  [`Feedbacks e direcionamentos recebidos durante o FE1`,`Feedback and guidance received during FE1`],
+  [`Spend Discovery-to-Value Copilot — telas do sistema`,`Spend Discovery-to-Value Copilot — system screens`],
+  [`Acessibilidade do Ariba com JAWS, NVDA e VoiceOver`,`Ariba accessibility with JAWS, NVDA and VoiceOver`],
+  [`Dry-runs internos e showcasing no SAP NOW AI Tour.`,`Internal dry-runs and showcasing at SAP NOW AI Tour.`],
+  [`Ainda não acompanhei o ciclo de uma RFX no Field.`,`I have not yet followed an RFX cycle in the Field.`],
+  [`Evoluir demonstração, storytelling e apresentação`,`Evolve demonstration, storytelling and presentation`],
+  [`Da construção da base às primeiras contribuições`,`From building the foundation to first contributions`],
+  [`Automação e colaboração no ecossistema SAP Ariba`,`Automation and collaboration in the SAP Ariba ecosystem`],
+  [`Falar mais sobre benefícios e impacto no negócio`,`Talk more about benefits and business impact`],
+  [`Ambiente Integrado de Estudo de Spend Management`,`Integrated Spend Management Study Environment`],
+  [`Experiência tipo e-commerce para requisitantes`,`E-commerce-style experience for requesters`],
+  [`Da base construída ao próximo ciclo de atuação`,`From the foundation built to the next cycle of action`],
+  [`E-mail de follow-up estruturado para o cliente`,`Structured follow-up email for the client`],
+  [`Interface modernizada e experiência unificada`,`Modernised interface and unified experience`],
+  [`Processo de compras end-to-end no SAP S/4HANA`,`End-to-end procurement process in SAP S/4HANA`],
+  [`Integração com catálogos e sistemas internos`,`Integration with catalogs and internal systems`],
+  [`IA, ecossistema e aplicação direta ao Field.`,`AI, ecosystem and direct Field application.`],
+  [`Priorizar o que é relevante para a audiência`,`Prioritize what is relevant to the audience`],
+  [`Adaptar profundidade ao contexto da conversa`,`Adapt depth to the conversation context`],
+  [`Sumário executivo para uso interno da equipe`,`Executive summary for internal team use`],
+  [`e o indicador não deve ser interpretado como`,`and the indicator should not be interpreted as`],
+  [`Joule como extensão do que o cliente já usa`,`Joule as an extension of what the client already uses`],
+  [`Valor como conexão, não lista de benefícios`,`Value as connection, not a list of benefits`],
+  [`Perspectiva regional e estratégia de vendas`,`Regional perspective and sales strategy`],
+  [`Contexto do cliente e problema identificado`,`Client context and identified problem`],
+  [`Acompanhar uma oportunidade por mais etapas`,`Follow an opportunity through more stages`],
+  [`O que aprendi · Dentro e fora do Classroom`,`What I learned · Inside and outside the Classroom`],
+  [`Discovery-to-Value Copilot — Como funciona`,`Discovery-to-Value Copilot — How it works`],
+  [`Clique em uma conexão para ver os detalhes`,`Click a connection to see details`],
+  [`Fundamentos de BTP e relação com SAP Ariba`,`BTP fundamentals and relation to SAP Ariba`],
+  [`27 interações customer-facing acompanhadas`,`27 customer-facing interactions followed`],
+  [`Síntese Interativa do BNDES — Valor gerado`,`Interactive BNDES Summary — Value generated`],
+  [`Monitoramento de conformidade e renovação`,`Compliance monitoring and renewal`],
+  [`Onboarding e qualificação de fornecedores`,`Supplier onboarding and qualification`],
+  [`Contextualizado nos dados e processos SAP`,`Contextualised in SAP data and processes`],
+  [`Capítulo 06 · Feedback e Desenvolvimento`,`Chapter 06 · Feedback & Development`],
+  [`Relacionamento com stakeholders do Field`,`Relationships with Field stakeholders`],
+  [`Visibilidade de transações em tempo real`,`Real-time transaction visibility`],
+  [`Discovery como investigação, não roteiro`,`Discovery as investigation, not script`],
+  [`Ser mais seletiva na escolha de conteúdo`,`Be more selective in content choices`],
+  [`Outreach de Spend Management e SAP Ariba`,`Spend Management and SAP Ariba outreach`],
+  [`Showcasing de SAP Ariba com público real`,`SAP Ariba showcasing with a real audience`],
+  [`Aplicar value selling em contextos reais`,`Apply value selling in real contexts`],
+  [`Reforma Tributária e Questões Jurídicas`,`Tax Reform and Legal Issues`],
+  [`Next Gen como narrativa de continuidade`,`Next Gen as a continuity narrative`],
+  [`17 demonstrações em Learn & Support`,`17 demonstrations in Learn & Support`],
+  [`Aprender, estruturar, aplicar, validar.`,`Learn, structure, apply, validate.`],
+  [`Mission Brief: compromissos e evolução`,`Mission Brief: commitments and evolution`],
+  [`Gestão de documentação e certificações`,`Documentation and certification management`],
+  [`Proposta de valor conectada ao negócio`,`Business-connected value proposition`],
+  [`Incorporação de feedback dos revisores`,`Reviewer feedback incorporation`],
+  [`Capítulo 03 · Galáxia do Conhecimento`,`Chapter 03 · Knowledge Galaxy`],
+  [`Revisar e acompanhar uma oportunidade`,`Review and follow an opportunity`],
+  [`Contextos e temas aprendidos no Field`,`Contexts and topics learned in the Field`],
+  [`Visibilidade da cadeia de suprimentos`,`Supply chain visibility`],
+  [`Posicionamento e narrativa de solução`,`Solution positioning and narrative`],
+  [`Base em SAP Ariba e Spend Management`,`Foundation in SAP Ariba and Spend Management`],
+  [`Auditoria e documentação do processo`,`Process audit and documentation`],
+  [`IA embarcada no fluxo de procurement`,`AI embedded in the procurement flow`],
+  [`Demo como conversa, não apresentação`,`Demo as conversation, not presentation`],
+  [`Reduzir excesso de detalhes técnicos`,`Reduce excessive technical detail`],
+  [`Questionar a agenda construtivamente`,`Constructively questioning the agenda`],
+  [`Desenvolvimento com IA e Claude Code`,`AI development and Claude Code`],
+  [`Forças demonstradas e próxima órbita`,`Demonstrated strengths and next orbit`],
+  [`Aprofundar SAP Ariba e value selling`,`Deepen SAP Ariba and value selling`],
+  [`Assumir gradualmente pequenas seções`,`Gradually take on small sections`],
+  [`Prática de navegação e demonstração`,`Navigation and demo practice`],
+  [`IA por caso de uso, não por produto`,`AI by use case, not by product`],
+  [`Da observação à contribuição guiada`,`From observation to guided contribution`],
+  [`Primeira semana de setembro de 2026`,`First week of September 2026`],
+  [`Comparação automática de propostas`,`Automatic proposal comparison`],
+  [`Rede com 700k+ empresas conectadas`,`Network with 700k+ connected companies`],
+  [`Copiloto integrado às soluções SAP`,`Copilot integrated into SAP solutions`],
+  [`Objeções como sinal, não obstáculo`,`Objections as signals, not obstacles`],
+  [`Adaptação como competência central`,`Adaptation as a core competency`],
+  [`Direcionamentos de desenvolvimento`,`Development directions`],
+  [`Visão de solução e ecossistema BTP`,`Solution and BTP ecosystem vision`],
+  [`Adaptação da narrativa por persona`,`Narrative adaptation by persona`],
+  [`Cadências com mentor, buddy e FLL`,`Cadences with mentor, buddy and FLL`],
+  [`Aproximação com Demand Generation`,`Engagement with Demand Generation`],
+  [`Controles automáticos de política`,`Automatic policy controls`],
+  [`Criação e negociação de contratos`,`Contract creation and negotiation`],
+  [`Aplicação automática de políticas`,`Automatic policy enforcement`],
+  [`Troca eletrônica de pedidos e NFs`,`Electronic exchange of orders and invoices`],
+  [`Business Network como ecossistema`,`Business Network as an ecosystem`],
+  [`Reflexão após sessão com a Panvel`,`Reflection after the Panvel session`],
+  [`Storytelling adaptado à audiência`,`Audience-adapted storytelling`],
+  [`Preparar a transição para o Field`,`Prepare the transition to the Field`],
+  [`Obter exposição prática a uma RFX`,`Obtain practical exposure to an RFX`],
+  [`Capítulo 01 · Central de Comando`,`Chapter 01 · Command Center`],
+  [`Capítulo 04 · Aplicação no Field`,`Chapter 04 · Field Application`],
+  [`Capítulo 05 · Radar de Exposição`,`Chapter 05 · Exposure Radar`],
+  [`Follow-up estruturado ao cliente`,`Structured client follow-up`],
+  [`Next Gen Ariba e SAP Business AI`,`Next Gen Ariba and SAP Business AI`],
+  [`Integrar IA à narrativa de valor`,`Integrate AI into the value narrative`],
+  [`Shadowings e debriefs frequentes`,`Frequent shadowings and debriefs`],
+  [`Capacidade → benefício → impacto`,`Capability → benefit → impact`],
+  [`Avaliação integradora do Academy`,`Academy integrative assessment`],
+  [`CE2 — Aprofundamento e aplicação`,`CE2 — Deepening and application`],
+  [`Contribuição Estruturada — BNDES`,`Structured Contribution — BNDES`],
+  [`Capítulo 07 · Balanço da Missão`,`Chapter 07 · Mission Balance`],
+  [`Requisições e pedidos de compra`,`Requisitions and purchase orders`],
+  [`Avaliação de risco e compliance`,`Risk and compliance assessment`],
+  [`Monitoramento contínuo de risco`,`Continuous risk monitoring`],
+  [`Base para Autonomous Enterprise`,`Foundation for Autonomous Enterprise`],
+  [`Desenvolvimento de conhecimento`,`Knowledge development`],
+  [`Do produto à narrativa de valor`,`From product to value narrative`],
+  [`Microdiscovery em contexto real`,`Microdiscovery in real context`],
+  [`Tratamento de perguntas ao vivo`,`Live question handling`],
+  [`Alvo do Mission Brief — 31 jul`,`Mission Brief target — 31 Jul`],
+  [`Integração com contratos Ariba`,`Integration with Ariba contracts`],
+  [`Aprovação e assinatura digital`,`Approval and digital signature`],
+  [`Avaliação e scorecard contínuo`,`Continuous evaluation and scorecard`],
+  [`Conexões e rede de aprendizado`,`Connections and learning network`],
+  [`Validação do ecossistema de IA`,`AI ecosystem validation`],
+  [`Realizar dry-runs com feedback`,`Conduct dry-runs with feedback`],
+  [`Catálogos internos e externos`,`Internal and external catalogs`],
+  [`Integração nativa com SAP BTP`,`Native integration with SAP BTP`],
+  [`Fontes de feedback e coaching`,`Feedback and coaching sources`],
+  [`Account Executive · comercial`,`Account Executive · commercial`],
+  [`CEI 5,78 — Advanced Exposure.`,`CEI 5.78 — Advanced Exposure.`],
+  [`Demand Generation em execução`,`Demand Generation in execution`],
+  [`Triângulo de apresentação SNP`,`SNP Presentation Triangle`],
+  [`Capítulo 08 · Próxima Órbita`,`Chapter 08 · Next Orbit`],
+  [`Diversidade de oportunidades`,`Diversity of opportunities`],
+  [`Acesso aos ambientes Stratus`,`Access to Stratus environments`],
+  [`Participação customer-facing`,`Customer-facing participation`],
+  [`Aproximação com a estratégia`,`Engagement with the strategy`],
+  [`Onde estou agora — ajustável`,`Where I am now — adjustable`],
+  [`Módulos como linguagem comum`,`Modules as common language`],
+  [`Contexto acima da ferramenta`,`Context above the tool`],
+  [`Resiliência como competência`,`Resilience as a competency`],
+  [`Síntese executiva interativa`,`Interactive executive summary`],
+  [`Tornar as perguntas visíveis`,`Making questions visible`],
+  [`FE2 — Transição para o Field`,`FE2 — Transition to the Field`],
+  [`Account Executive · clientes`,`Account Executive · clients`],
+  [`Knowledge check com Orlando`,`Knowledge check with Orlando`],
+  [`Sumário interativo do BNDES`,`Interactive BNDES summary`],
+  [`Framework e prática interna`,`Framework and internal practice`],
+  [`Aplicação em narrativa real`,`Application in real narrative`],
+  [`Construção e experimentação`,`Building and experimentation`],
+  [`Validar com SAs experientes`,`Validate with experienced SAs`],
+  [`RFI, RFP e leilões reversos`,`RFI, RFP and reverse auctions`],
+  [`Outreach & Qualificação`,`Outreach & Qualification`],
+  [`Feedbacks e Desenvolvimento`,`Feedback & Development`],
+  [`Criar um ciclo de validação`,`Creating a validation cycle`],
+  [`Participação supervisionada`,`Supervised participation`],
+  [`outubro 2026 – janeiro 2027`,`October 2026 – January 2027`],
+  [`Conceitos-chave trabalhados`,`Key concepts worked on`],
+  [`Solution Advisory, SCM e IA`,`Solution Advisory, SCM and AI`],
+  [`Estruturação de ferramentas`,`Tool structuring`],
+  [`Feedbacks e Desenvolvimento`,`Feedback & Development`],
+  [`Feedback e Desenvolvimento`,`Feedback & Development`],
+  [`Capítulo 02 · Plano de Voo`,`Chapter 02 · Flight Plan`],
+  [`Integração com SAP S/4HANA`,`Integration with SAP S/4HANA`],
+  [`Documentação de compliance`,`Compliance documentation`],
+  [`UX convergente com S/4HANA`,`Converged UX with S/4HANA`],
+  [`Source-to-Pay como sistema`,`Source-to-Pay as a system`],
+  [`Estudo de Spend Management`,`Spend Management Study`],
+  [`O que só o Field constrói`,`What only the Field builds`],
+  [`Redução de maverick spend`,`Maverick spend reduction`],
+  [`Ecossistema de IA para SA`,`AI Ecosystem for SA`],
+  [`Aplicações práticas de IA`,`Practical AI applications`],
+  [`Falar o idioma do cliente`,`Speaking the client's language`],
+  [`Scorecard de performance`,`Performance scorecard`],
+  [`Adoção Pós-Implementação`,`Post-Implementation Adoption`],
+  [`IA aplicada ao Discovery`,`AI applied to Discovery`],
+  [`Aplicação de IA no Field`,`AI application in the Field`],
+  [`Aprendizagem por debrief`,`Learning through debrief`],
+  [`Entendimento de outreach`,`Outreach understanding`],
+  [`FE1 — Construção da base`,`FE1 — Building the foundation`],
+  [`Construído durante o FE1`,`Built during FE1`],
+  [`Galáxia do Conhecimento`,`Knowledge Galaxy`],
+  [`Conhecimento conceitual`,`Conceptual knowledge`],
+  [`Apoiar outreach com SDE`,`Support outreach with SDE`],
+  [`Exposição prática a RFX`,`Practical RFX exposure`],
+  [`Conhecimento de produto`,`Product knowledge`],
+  [`Próximo marco principal`,`Main next milestone`],
+  [`sessões customer-facing`,`customer-facing sessions`],
+  [`Atividades registradas`,`Registered Activities`],
+  [`Aprovações multi-nível`,`Multi-level approvals`],
+  [`Acessibilidade Digital`,`Digital Accessibility`],
+  [`Documentação da sessão`,`Session documentation`],
+  [`Narrativa de SAP Ariba`,`SAP Ariba Narrative`],
+  [`Evidências de evolução`,`Evidence of evolution`],
+  [`Validação com usuários`,`User validation`],
+  [`agosto – setembro 2026`,`August – September 2026`],
+  [`Desenvolver o Capstone`,`Develop the Capstone`],
+  [`Desenvolvimento com IA`,`AI development`],
+  [`Experimentação com IA`,`AI Experimentation`],
+  [`Contribuições guiadas`,`Guided contributions`],
+  [`Inteligência de Campo`,`Field Intelligence`],
+  [`Contribuição no BNDES`,`BNDES Contribution`],
+  [`Follow-up estruturado`,`Structured follow-up`],
+  [`Frentes representadas`,`Represented fronts`],
+  [`Próxima possibilidade`,`Next possibility`],
+  [`Discovery estruturado`,`Structured discovery`],
+  [`Demo exige julgamento`,`Demo requires judgment`],
+  [`Perspectiva cross-LoB`,`Cross-LoB perspective`],
+  [`25 mai – 31 jul 2026`,`25 May – 31 Jul 2026`],
+  [`25 mai a 31 jul 2026`,`25 May to 31 Jul 2026`],
+  [`Fundação consolidada`,`Consolidated Foundation`],
+  [`Integração multi-ERP`,`Multi-ERP integration`],
+  [`Timing das conversas`,`Conversation timing`],
+  [`Como estou aplicando`,`How I am applying it`],
+  [`IA e desenvolvimento`,`AI and development`],
+  [`Solution Lead de BTP`,`BTP Solution Lead`],
+  [`A base do Classroom`,`The Classroom foundation`],
+  [`Retenção e Expansão`,`Retention and Expansion`],
+  [`Licitações Públicas`,`Public Procurement`],
+  [`Entrada de contexto`,`Context input`],
+  [`Conexões destacadas`,`Featured connections`],
+  [`Sem exposição a RFX`,`No RFX exposure`],
+  [`IA por casos de uso`,`AI by use case`],
+  [`Meu desenvolvimento`,`My development`],
+  [`Contribuição guiada`,`Guided contribution`],
+  [`Central de Comando`,`Command Center`],
+  [`Aplicação no Field`,`Field Application`],
+  [`Radar de Exposição`,`Exposure Radar`],
+  [`Vendas & Valor`,`Sales & Value`],
+  [`Narrativa de valor`,`Value narrative`],
+  [`Liderança regional`,`Regional leadership`],
+  [`Coleta de feedback`,`Feedback collection`],
+  [`Melhoria iterativa`,`Iterative improvement`],
+  [`Balanço da Missão`,`Mission Balance`],
+  [`Baseline — 25 mai`,`Baseline — 25 May`],
+  [`Contexto Setorial`,`Industry Context`],
+  [`Logística Reversa`,`Reverse Logistics`],
+  [`Filtrar por tipo:`,`Filter by type:`],
+  [`Coaching contínuo`,`Continuous coaching`],
+  [`BTP e arquitetura`,`BTP and architecture`],
+  [`Ponto de evolução`,`Evolution point`],
+  [`Próximo movimento`,`Next move`],
+  [`Aplicado no Field`,`Applied in the Field`],
+  [`Próxima Órbita →`,`Next Orbit →`],
+  [`Nuance aprendida`,`Learned nuance`],
+  [`Execução com SDE`,`Execution with SDE`],
+  [`Protótipos de IA`,`AI prototypes`],
+  [`Dores se repetem`,`Pain points recur`],
+  [`Skills e agentes`,`Skills and agents`],
+  [`Validação humana`,`Human validation`],
+  [`SDE Especialista`,`Specialist SDE`],
+  [`Ativações de IA`,`AI Activations`],
+  [`Análise de gaps`,`Gap analysis`],
+  [`Próximos passos`,`Next steps`],
+  [`↓ Mais recentes`,`↓ Most recent`],
+  [`Direcionamentos`,`Directions`],
+  [`Mentoria e 1:1s`,`Mentoring and 1:1s`],
+  [`Evidência-chave`,`Key evidence`],
+  [`Próxima Órbita`,`Next Orbit`],
+  [`Nível avançado`,`Advanced level`],
+  [`Próxima órbita`,`Next orbit`],
+  [`Estratégia SAP`,`SAP Strategy`],
+  [`Direcionamento`,`Direction`],
+  [`Sinal recebido`,`Signal received`],
+  [`Próximo marco:`,`Next milestone:`],
+  [`O que observei`,`What I observed`],
+  [`Além do plano`,`Beyond the plan`],
+  [`Demonstrações`,`Demonstrations`],
+  [`↑ Cronológico`,`↑ Chronological`],
+  [`O que aprendi`,`What I learned`],
+  [`O que entendi`,`What I understood`],
+  [`Conexão-chave`,`Key connection`],
+  [`O que agregou`,`What it contributed`],
+  [`Próximo ciclo`,`Next cycle`],
+  [`Plano de Voo`,`Flight Plan`],
+  [`Conhecimento`,`Knowledge`],
+  [`Aprendizagem`,`Learning`],
+  [`Em andamento`,`In progress`],
+  [`Time interno`,`Internal team`],
+  [`3,5× a meta`,`3.5× target`],
+  [`Colaboração`,`Collaboration`],
+  [`← Anterior`,`← Previous`],
+  [`ESTRUTURAR`,`STRUCTURE`],
+  [`calibrando`,`calibrating`],
+  [`Capítulos`,`Chapters`],
+  [`Meta: 6–8`,`Target: 6–8`],
+  [`Aplicação`,`Application`],
+  [`Dimensões`,`Dimensions`],
+  [`Concluído`,`Completed`],
+  [`concluído`,`completed`],
+  [`Meta: 5+`,`Target: 5+`],
+  [`Conexões`,`Connections`],
+  [`APRENDER`,`LEARN`],
+  [`superado`,`exceeded`],
+  [`Espanhol`,`Spanish`],
+  [`Prática`,`Practice`],
+  [`APLICAR`,`APPLY`],
+  [`VALIDAR`,`VALIDATE`],
+  [`Todos (`,`All (`],
+  [`Solução`,`Solution`],
+  [`FRENTES`,`FRONTS`],
+  [`Detalhe`,`Detail`],
+  [`Agora`,`Now`],
+  [`Nota:`,`Note:`],
+  [`de 8`,`of 8`],
+  [`Tudo`,`All`],
+  [`Data`,`Date`],
+  [`Tipo`,`Type`],
+  [`Tema`,`Topic`],
+];
+
+function _applyLangPairs(pairs) {
+  // 1. Walk all text nodes (skip <script> and <style> parents)
+  const walker = document.createTreeWalker(
+    document.body, NodeFilter.SHOW_TEXT, null
+  );
+  const nodes = [];
+  let n;
+  while ((n = walker.nextNode())) {
+    const tag = n.parentElement ? n.parentElement.tagName : '';
+    if (tag === 'SCRIPT' || tag === 'STYLE') continue;
+    nodes.push(n);
+  }
+  for (const node of nodes) {
+    let v = node.nodeValue;
+    for (const [f, t] of pairs) {
+      if (v.includes(f)) v = v.split(f).join(t);
+    }
+    node.nodeValue = v;
+  }
+
+  // 2. onclick attributes — contain activity JSON (context / learn fields)
+  for (const el of document.body.querySelectorAll('[onclick]')) {
+    let a = el.getAttribute('onclick');
+    let changed = false;
+    for (const [f, t] of pairs) {
+      if (a.includes(f)) { a = a.split(f).join(t); changed = true; }
+    }
+    if (changed) el.setAttribute('onclick', a);
+  }
+
+  // 3. title attributes — tooltips
+  for (const el of document.body.querySelectorAll('[title]')) {
+    let a = el.getAttribute('title');
+    let changed = false;
+    for (const [f, t] of pairs) {
+      if (a.includes(f)) { a = a.split(f).join(t); changed = true; }
+    }
+    if (changed) el.setAttribute('title', a);
+  }
+}
+
+function toggleLang() {
+  const toEN = window._langState === 'pt';
+  // For reverse (EN→PT), sort by EN string length descending
+  const pairs = toEN
+    ? LANG_PAIRS
+    : LANG_PAIRS.map(([f, t]) => [t, f]).sort((a, b) => b[0].length - a[0].length);
+
+  // Remember the active connection BEFORE translation (id is in element id, not text)
+  const activeNode = document.querySelector('.conn-node.active-node');
+  const activeId = activeNode ? activeNode.id.replace('cnode-', '') : null;
+
+  _applyLangPairs(pairs);
+  window._langState = toEN ? 'en' : 'pt';
+  const btn = document.getElementById('lang-toggle');
+  if (btn) {
+    btn.textContent = toEN ? 'PT' : 'EN';
+    btn.classList.toggle('lang-en', toEN);
+  }
+
+  // Re-render the active connection detail in the new language.
+  // selectConn() always builds from PT CONN_DATA; the patch below then
+  // translates text nodes when _langState === 'en'.
+  if (activeId && typeof window.selectConn === 'function') {
+    window.selectConn(activeId);
+  }
+}
+
+// ── Patch selectConn() to translate its dynamically-injected HTML ────────────
+// selectConn() builds the detail panel via innerHTML from PT CONN_DATA strings,
+// so those text nodes are created AFTER the main toggle walker already ran.
+// This IIFE wraps the original function and translates the panel after each render.
+(function() {
+  var _orig = window.selectConn;
+  if (typeof _orig !== 'function') return;
+  window.selectConn = function(id) {
+    _orig(id);
+    if (window._langState !== 'pt') {
+      var dc = document.getElementById('conn-detail-content');
+      if (!dc || dc.style.display === 'none') return;
+      var nodes = [];
+      var tw = document.createTreeWalker(dc, NodeFilter.SHOW_TEXT, null);
+      var tn;
+      while ((tn = tw.nextNode())) nodes.push(tn);
+      for (var ni of nodes) {
+        var v = ni.nodeValue;
+        for (var pr of LANG_PAIRS) {
+          if (v.includes(pr[0])) v = v.split(pr[0]).join(pr[1]);
+        }
+        ni.nodeValue = v;
+      }
+    }
+  };
+})();
+</script>
+
 </body>
 </html>
